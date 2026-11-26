@@ -126,15 +126,23 @@ impl<K: Clone+Hash+Eq,V> Memoized<K,V> {
 
     pub async fn get(&self, key: &K) -> Arc<V> {
         let mut state = lock!(self.state);
-        let (promise,fuse) = state.get_promise(key);
+        let (value_future, pending_value) = state.get_promise(key);
+
         drop(state);
-        if let Some(fuse) = fuse {
-            let twin = self.clone();
-            let value = Arc::new((self.resolver)(twin,key).await);
-            lock!(self.state).insert(key,value.clone());
-            fuse.fuse(value);
+
+        if let Some(pending_value) = pending_value {
+            let resolved_value = Arc::new((self.resolver)(self, key).await);
+            let mut state = lock!(self.state);
+
+            state.insert(key, resolved_value.clone());
+            state.pending.remove(key);
+
+            drop(state);
+
+            pending_value.fuse(resolved_value);
         }
-        promise.await
+
+        value_future.await
     }
 
     pub fn try_get(&self, key: &K) -> Option<Arc<V>> {
