@@ -99,10 +99,10 @@ variables:
     - git clone --depth 1 --branch k8s123-migration https://gitlab.ebi.ac.uk/ensembl-web/ensembl-k8s-manifests.git
     - |
       case "$CI_ENVIRONMENT_NAME" in
-        development)        TARGET_ENV="dev" ;;
-        staging)            TARGET_ENV="staging" ;;
-        production)         TARGET_ENV="prod" ;;
-        fallback)           TARGET_ENV="fallback" ;;
+        development|review*)   TARGET_ENV="dev" ;;
+        staging)               TARGET_ENV="staging" ;;
+        production)            TARGET_ENV="prod" ;;
+        fallback)              TARGET_ENV="fallback" ;;
       esac
       echo "Target environment: $TARGET_ENV"
     - |
