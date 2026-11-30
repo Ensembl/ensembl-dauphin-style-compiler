@@ -11,8 +11,11 @@ stages:
   - build-eardo
   - build
   - container-scan
-  - deploy
-
+  - deploy-review
+  - deploy-test
+  - deploy-stage
+  - deploy-prod
+  
 variables:
   DOCKER_IMAGE: ${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}
   DOCKER_TLS_CERTDIR: ""
@@ -155,6 +158,7 @@ container_scanning:
     - when: never
 
 Prod:
+  stage: deploy-prod
   extends: .deploy_backend_live
   environment:
     name: production
@@ -163,6 +167,7 @@ Prod:
     NS: ${PROD_NS}
 
 Fallback:
+  stage: deploy-prod
   extends: .deploy_backend_live
   environment:
     name: fallback
@@ -173,6 +178,7 @@ Fallback:
     NFS_PATH: ${HX_NFS_PATH_CODON}
 
 Staging:
+  stage: deploy-stage
   extends: .deploy_backend_test
   environment:
     name: staging
@@ -181,6 +187,7 @@ Staging:
     NS: ${STAGING_NS}
 
 Dev:
+  stage: deploy-test
   extends: .deploy_backend_test
   environment:
     name: development
@@ -189,6 +196,7 @@ Dev:
     NS: ${DEV_NS}
 
 Deploy Review:
+  stage: deploy-review
   extends: .deploy_backend_review
   resource_group: review/$CI_COMMIT_REF_SLUG
   environment:
@@ -250,13 +258,16 @@ Setup Review:
     - kubectl apply -k .
 
 Stop Review:
-  stage: deploy
+  stage: deploy-review
   image: dockerhub.ebi.ac.uk/ensembl-web/deploy-tools:latest
   resource_group: review/$CI_COMMIT_REF_SLUG
   rules:
-    - if: $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != "main" && $CI_COMMIT_BRANCH != "dev"
+    - if: '$CI_DEPLOY_FREEZE == null && $CI_COMMIT_BRANCH != "master"'
+      changes:
+        - backend-server/**/*
       when: manual
       allow_failure: true
+    - when: never
   environment:
     name: review/$CI_COMMIT_REF_SLUG
     action: stop
