@@ -11,8 +11,11 @@ stages:
   - build-eardo
   - build
   - container-scan
-  - deploy
-
+  - deploy-review
+  - deploy-test
+  - deploy-stage
+  - deploy-prod
+  
 variables:
   DOCKER_IMAGE: ${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}
   DOCKER_TLS_CERTDIR: ""
@@ -155,6 +158,7 @@ container_scanning:
     - when: never
 
 Prod:
+  stage: deploy-prod
   extends: .deploy_backend_live
   environment:
     name: production
@@ -163,6 +167,7 @@ Prod:
     NS: ${PROD_NS}
 
 Fallback:
+  stage: deploy-prod
   extends: .deploy_backend_live
   environment:
     name: fallback
@@ -173,6 +178,7 @@ Fallback:
     NFS_PATH: ${HX_NFS_PATH_CODON}
 
 Staging:
+  stage: deploy-stage
   extends: .deploy_backend_test
   environment:
     name: staging
@@ -181,6 +187,7 @@ Staging:
     NS: ${STAGING_NS}
 
 Dev:
+  stage: deploy-test
   extends: .deploy_backend_test
   environment:
     name: development
