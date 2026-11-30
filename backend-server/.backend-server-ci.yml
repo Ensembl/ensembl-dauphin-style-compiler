@@ -120,8 +120,6 @@ variables:
     - sed -i "s#<NFS_SERVER>#${NFS_SERVER}#g" ${BASE}/lo/nfs-deployment.patch.yaml
     - sed -i "s#<NFS_PATH>#${NFS_PATH}#g" ${BASE}/lo/nfs-deployment.patch.yaml
     # Update docker image
-    - ls -ltr $PATCH_DIR/
-    - ls -ltr ${BASE}/deploy/
     - cd ${BASE}/deploy
     - kustomize edit set image DOCKER_IMAGE=${DOCKER_IMAGE}
     # Build hi/lo deployment/configmap manifests and apply
