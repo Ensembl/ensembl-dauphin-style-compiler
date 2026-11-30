@@ -265,7 +265,8 @@ Stop Review:
     - if: '$CI_DEPLOY_FREEZE == null && $CI_COMMIT_BRANCH != "master"'
       changes:
         - backend-server/**/*
-      when: on_success
+      when: manual
+      allow_failure: true
     - when: never
   environment:
     name: review/$CI_COMMIT_REF_SLUG
