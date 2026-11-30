@@ -262,9 +262,11 @@ Stop Review:
   image: dockerhub.ebi.ac.uk/ensembl-web/deploy-tools:latest
   resource_group: review/$CI_COMMIT_REF_SLUG
   rules:
-    - if: $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != "main" && $CI_COMMIT_BRANCH != "dev"
-      when: manual
-      allow_failure: true
+    - if: '$CI_DEPLOY_FREEZE == null && $CI_COMMIT_BRANCH != "master"'
+      changes:
+        - backend-server/**/*
+      when: on_success
+    - when: never
   environment:
     name: review/$CI_COMMIT_REF_SLUG
     action: stop
