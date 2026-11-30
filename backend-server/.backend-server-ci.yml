@@ -97,6 +97,24 @@ variables:
   script:
     # Download kustomize manifests and update nfs server/path
     - git clone --depth 1 --branch k8s123-migration https://gitlab.ebi.ac.uk/ensembl-web/ensembl-k8s-manifests.git
+    - |
+      case "$CI_ENVIRONMENT_NAME" in
+        development|review*)   TARGET_ENV="dev" ;;
+        staging)               TARGET_ENV="staging" ;;
+        production)            TARGET_ENV="prod" ;;
+        fallback)              TARGET_ENV="fallback" ;;
+      esac
+      echo "Target environment: $TARGET_ENV"
+    - |
+      PATCH_DIR="${BASE}/env/${TARGET_ENV}"
+      if [ ! -d "$PATCH_DIR" ]; then
+        echo "Directory does not exist: $PATCH_DIR. Skipping patch application."
+      elif [ -z "$(find "$PATCH_DIR" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+        echo "Directory is empty: $PATCH_DIR. Skipping patch application."
+      else
+        echo "Directory contains patch files. Copying to main app directory"
+        cp -r "$PATCH_DIR/." "${BASE}/deploy/."
+      fi
     - sed -i "s#<NFS_SERVER>#${NFS_SERVER}#g" ${BASE}/hi/nfs-deployment.patch.yaml
     - sed -i "s#<NFS_PATH>#${NFS_PATH}#g" ${BASE}/hi/nfs-deployment.patch.yaml
     - sed -i "s#<NFS_SERVER>#${NFS_SERVER}#g" ${BASE}/lo/nfs-deployment.patch.yaml
