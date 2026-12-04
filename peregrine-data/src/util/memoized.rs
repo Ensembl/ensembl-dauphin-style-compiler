@@ -156,3 +156,81 @@ impl<K: Clone+Hash+Eq,V: 'static> Memoized<K,V> {
         p.await
     }
 }
+
+#[cfg(test)]
+mod test {
+    use std::sync::atomic::{ AtomicUsize, Ordering };
+    use futures::executor::block_on;
+    use futures::future::ready;
+    use futures::join;
+    use super::*;
+
+    #[test]
+    fn evicted_value_is_dropped() {
+        let memoized = Memoized::<u32, u32>::new(MemoizedType::Cache(4), |_, key| {
+            Box::pin(ready(key * 10))
+        });
+
+        let evicted_value = Arc::downgrade(&block_on(memoized.get(&0)));
+        assert!(evicted_value.upgrade().is_some());
+
+        for newer_key in 1..5 {
+            block_on(memoized.get(&newer_key));
+        }
+
+        assert!(evicted_value.upgrade().is_none());
+    }
+
+    #[test]
+    fn concurrent_gets_resolve_once() {
+        let resolve_count = Arc::new(AtomicUsize::new(0));
+        let resolver_ready = PromiseFuture::new();
+
+        let memoized = Memoized::<u32, u32>::new(MemoizedType::Cache(4), {
+            let resolve_count = resolve_count.clone();
+            let resolver_ready = resolver_ready.clone();
+
+            move |_, key| {
+                resolve_count.fetch_add(1, Ordering::SeqCst);
+
+                let value = key * 10;
+                let resolver_ready = resolver_ready.clone();
+
+                Box::pin(async move {
+                    resolver_ready.await;
+                    value
+                })
+            }
+        });
+
+        let (first_value, second_value, _) = block_on(async {
+            join!(
+                memoized.get(&1),
+                memoized.get(&1),
+                async { resolver_ready.satisfy(()) }
+            )
+        });
+
+        assert_eq!((10, 10), (*first_value, *second_value));
+        assert_eq!(1, resolve_count.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn uncached_value_resolves_again() {
+        let resolve_count = Arc::new(AtomicUsize::new(0));
+
+        let memoized = Memoized::<u32, u32>::new(MemoizedType::None, {
+            let resolve_count = resolve_count.clone();
+
+            move |_, key| {
+                resolve_count.fetch_add(1, Ordering::SeqCst);
+                Box::pin(ready(key * 10))
+            }
+        });
+
+        block_on(memoized.get(&1));
+        block_on(memoized.get(&1));
+
+        assert_eq!(2, resolve_count.load(Ordering::SeqCst));
+    }
+}
