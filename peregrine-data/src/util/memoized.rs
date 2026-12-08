@@ -126,11 +126,11 @@ impl<K: Clone+Hash+Eq,V> Memoized<K,V> {
 
     pub async fn get(&self, key: &K) -> Arc<V> {
         let mut state = lock!(self.state);
-        let (value_future, pending_value) = state.get_promise(key);
+        let (value_future, maybe_pending) = state.get_promise(key);
 
         drop(state);
 
-        if let Some(pending_value) = pending_value {
+        if let Some(pending_value) = maybe_pending {
             let resolved_value = Arc::new((self.resolver)(self, key).await);
             let mut state = lock!(self.state);
 
