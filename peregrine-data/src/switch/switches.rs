@@ -108,6 +108,16 @@ impl Switches {
         Ok(())
     }
 
+    pub(crate) fn set_viewport_range(&self, value: StructValue) -> bool {
+        let mut data = lock!(self.data);
+        let path = &["viewport-range"];
+        if data.get_value(path) == value {
+            return false;
+        }
+        data.switch_inner(path, value);
+        true
+    }
+
     pub fn radio_switch(&self, path: &[&str], yn: bool) {
         let mut data = lock!(self.data);
         data.root.get_target(path).set_radio(yn);        

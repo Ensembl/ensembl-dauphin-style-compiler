@@ -8,6 +8,7 @@ use std::rc::Rc;
 use std::sync::{ Mutex, Arc };
 use crate::util::message::{ Message, message_register_callback, routed_message, message_register_default };
 use crate::input::translate::targetreporter::TargetReporter;
+use crate::util::debounce::Debounce;
 use eachorevery::eoestruct::StructValue;
 use peregrine_data::{Assets, Commander, PeregrineCore, PeregrineApiQueue, BackendNamespace, ChannelIntegration, DataMessage};
 use peregrine_dauphin::peregrine_dauphin;
@@ -61,6 +62,7 @@ pub struct PeregrineInnerAPI {
     sound: Sound,
     assets: Assets,
     target_reporter: TargetReporter,
+    viewport_range_update: Debounce,
     jsapi: JavascriptIntegration
 }
 
@@ -169,6 +171,11 @@ impl PeregrineInnerAPI {
         },&api_queue,&redraw_needed,channel_integrations).map_err(|e| Message::DataError(e))?;
         peregrine_dauphin(&core);
         core.add_backend(backend);
+        let data_api = core.clone();
+        // Keep viewport-dependent data requests off the animation-frame path.
+        let viewport_range_update = Debounce::new(&commander, 250., dom.shutdown(), move || {
+            data_api.update_viewport_range();
+        });
         report.run(&commander,&dom.shutdown());
         message_sender.add(Some(Message::Ready));
         let out = PeregrineInnerAPI {
@@ -186,6 +193,7 @@ impl PeregrineInnerAPI {
             report: report.clone(),
             assets,
             target_reporter: target_reporter.clone(),
+            viewport_range_update,
             jsapi
         };
         input.set_api(dom,&config.draw,&out,&commander,&target_reporter,&out.webgl)?;
@@ -234,6 +242,7 @@ impl PeregrineInnerAPI {
     pub(crate) fn set_position(&mut self, centre: Option<f64>, size: Option<f64>, only_if_unknown: bool) {
         self.data_api.set_position(centre,size,only_if_unknown);
         self.target_reporter.set_position(centre,size);
+        self.viewport_range_update.set();
     }
 
     pub(super) fn set_y(&mut self, y: f64) {

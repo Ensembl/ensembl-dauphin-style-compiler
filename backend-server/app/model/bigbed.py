@@ -45,7 +45,9 @@ def _get_bigbed_data(path, chrom, start, end):
     return out
 
 
-def _get_bigwig_stats_data(path, chrom, start, end, consolidation="mean", nBins=500):
+def _get_bigwig_stats_data(
+    path, chrom, start, end, consolidation="mean", nBins=500, *, pad=True, exact=False
+):
     """
     Retrieve binned data from bigwig file. Binned data is data where each data-point
     represents a summary of more than one data-point in the file, consolidtaed with
@@ -69,18 +71,21 @@ def _get_bigwig_stats_data(path, chrom, start, end, consolidation="mean", nBins=
         binning opertaion.
     """
     # angel's share: extra at start end end to allow seamless overlap
-    angel_share = int((end - start) / nBins) + 1
-    start = start - 2 * angel_share
-    end = end + 2 * angel_share
+    if pad:
+        angel_share = int((end - start) / nBins) + 1
+        start = start - 2 * angel_share
+        end = end + 2 * angel_share
     start = max(start, 0)
     end = min(end, chrom.size)
-    if end < start:
+    if end <= start:
         return [], start, start
     try:
-        if not (path in _bigwigs):
+        if path not in _bigwigs:
             _bigwigs[path] = pyBigWig.open(path)
         bw = _bigwigs[path]
-        out = bw.stats(chrom.name, start, end, nBins=nBins, type=consolidation) or []
+        out = bw.stats(
+            chrom.name, start, end, nBins=nBins, type=consolidation, exact=exact
+        ) or []
     except (RuntimeError, OverflowError, RequestException) as e:
         print(f"Error reading BigWig from {path}: {e}")
         out = []
@@ -208,8 +213,11 @@ def get_bigwig(data_accessor: DataAccessor, item: AccessItem, start: int, end: i
         raise RequestException("cannot use accessor to get data")
 
 
-def get_bigwig_stats(data_accessor: DataAccessor, item: AccessItem, start: int, end: int, consolidation: str = "mean",
-                     nBins: int = 1000):
+def get_bigwig_stats(
+    data_accessor: DataAccessor, item: AccessItem, start: int, end: int,
+    consolidation: str = "mean", nBins: int = 1000, *, pad: bool = True,
+    exact: bool = False,
+):
     """
     Retrieve binned data from bigwig file. Binned data is data where each data-point
     represents a summary of more than one data-point in the file, consolidtaed with
@@ -225,6 +233,8 @@ def get_bigwig_stats(data_accessor: DataAccessor, item: AccessItem, start: int, 
         end (int): end coordinate of region of interest
         consolidation (str): method to use to reduce multiple values to single datapoint
         nBins (int): number of bins (ie datapoints) to produce
+        pad (bool): include extra bases on both sides of the requested range
+        exact (bool): read full-resolution data instead of precomputed zoom summaries
 
     Returns:
         tuple(list, int, int): first value is the actual datapoints, other two are the
@@ -236,9 +246,10 @@ def get_bigwig_stats(data_accessor: DataAccessor, item: AccessItem, start: int, 
     chromosome = data_accessor.data_model.stick(item.stick())
     if accessor is None:
         raise RequestException("Cannot resolve item")
-    if accessor.file is not None:
-        return _get_bigwig_stats_data(accessor.file, chromosome, start, end, consolidation=consolidation, nBins=nBins)
-    elif accessor.url is not None:
-        return _get_bigwig_stats_data(accessor.url, chromosome, start, end, consolidation=consolidation, nBins=nBins)
-    else:
+    path = accessor.file if accessor.file is not None else accessor.url
+    if path is None:
         raise RequestException("cannot use accessor to get data")
+    return _get_bigwig_stats_data(
+        path, chromosome, start, end, consolidation=consolidation, nBins=nBins,
+        pad=pad, exact=exact,
+    )
