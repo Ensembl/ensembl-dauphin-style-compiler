@@ -173,6 +173,10 @@ impl PeregrineCore {
         self.base.queue.push(ApiMessage::SetPosition(centre,size,only_if_unknown));
     }
 
+    pub fn update_viewport_range(&self) {
+        self.base.queue.push(ApiMessage::UpdateViewportRange);
+    }
+
     pub fn set_min_px_per_carriage(&self, px: u32) {
         self.base.queue.push(ApiMessage::SetMinPxPerCarriage(px));
     }

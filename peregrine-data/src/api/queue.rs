@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 use crate::core::pixelsize::PixelSize;
-use crate::core::{ StickId, Viewport };
+use crate::core::{ Scale, StickId, Viewport };
 use crate::request::core::minirequest::MiniRequest;
 use crate::request::minirequests::metricreq::MetricReport;
 use crate::run::{add_task};
@@ -59,6 +59,7 @@ use super::pgcore::PeregrineCore;
     WaitForApplicationReady,
     TransitionComplete,
     SetPosition(Option<f64>,Option<f64>,bool),
+    UpdateViewportRange,
     SetStick(StickId),
     SetMinPxPerCarriage(u32),
     Switch(Vec<String>,StructValue),
@@ -94,6 +95,23 @@ impl ApiQueueCampaign {
         Ok(())
     }
 
+    async fn update_viewport_range(&mut self, data: &mut PeregrineCore) {
+        let (Ok(layout), Ok(centre), Ok(width)) = (
+            self.viewport.layout(), self.viewport.position(), self.viewport.bp_per_screen()
+        ) else { return; };
+        let range = StructValue::new_json_value(&serde_json::json!({
+            "stick": layout.stick().get_id().get_id(),
+            "bounds": [
+                (centre - width / 2.).floor() as u64,
+                (centre + width / 2.).ceil() as u64,
+                Scale::new_bp_per_screen(width).get_index()
+            ]
+        }));
+        if data.switches.set_viewport_range(range) {
+            err_web_drop(self.regenerate_tracks(data).await);
+        }
+    }
+
     async fn run_message(&mut self, data: &mut PeregrineCore, message: ApiMessage) {
         timer_start!(&format!("api message"));
         match message {
@@ -119,6 +137,9 @@ impl ApiQueueCampaign {
                 if let Some(centre) = centre {
                     self.viewport = self.viewport.set_position(centre,only_if_unknown);
                 }
+            },
+            ApiMessage::UpdateViewportRange => {
+                self.update_viewport_range(data).await;
             },
             ApiMessage::SetMinPxPerCarriage(px) => {
                 self.viewport = self.viewport.set_pixel_size(&PixelSize::new(px))
