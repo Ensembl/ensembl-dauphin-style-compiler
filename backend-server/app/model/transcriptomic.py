@@ -157,10 +157,14 @@ class TranscriptomicTracks:
         first = records[0]
         group_id = f"transcriptomic-{first['genome_id']}"
         for record in records:
+            program = next(iter(record["datafiles"]))
+            coverage = program == "rnaseq-coverage"
             lanes = self._create_track_set(record)
             for lane in lanes._tracks.values():
                 lane.add_value("group_id", group_id)
                 lane.add_value("lane_order", record["lane_order"])
+                if coverage:
+                    lane.add_setting("viewport", ["viewport-range"])
             tracks.merge(lanes)
         furniture = Track(
             group_id,

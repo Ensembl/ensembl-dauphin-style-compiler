@@ -36,7 +36,9 @@ impl DataRequest {
     }
 
     pub fn add_scope(&self, key: &str, values: &[String]) -> DataRequest {
-        let mut out = self.clone();
+        // A viewport-scoped endpoint receives its bounds in scope. All carriages
+        // on this stick can use the same request and share the in-flight response.
+        let mut out = if key == "viewport" { self.to_invariant() } else { self.clone() };
         out.scope.insert(key.to_string(),values.to_vec());
         out
     }
