@@ -1,7 +1,70 @@
 program "ensembl-webteam/core" "rnaseq-gene-model" 1;
 include "rnaseq-features.eard";
 
-draw_rnaseq_features([
+function rnaseq_model_zmenu(*model) {
+    let location = rnaseq_feature_location(*model);
+    struct!(metadata, """{"type": "zmenu", "zmenu-type": "feature"}""");
+    struct!(content, """
+        (<0,1,2,3>!{
+            "data": [
+                [{"type": "block", "items": [{"markup": ["strong"], "text": <0s>}]}],
+                [{"type": "block", "items": [{"markup": ["light"], "text": "Location "}, {"markup": [], "text": <1s>}]}],
+                [{"type": "block", "items": [{"markup": ["light"], "text": "Strand "}, {"markup": [], "text": <2s>}]}],
+                [{"type": "block", "items": [{"markup": ["light"], "text": "Score "}, {"markup": [], "text": <3s>}]}]
+            ],
+            "metadata": {"name": <0s>, "location": <1s>, "strand": <2s>, "score": <3s>}
+        })
+    """, model.name, location, model.strand, model.score);
+    paint_click(metadata, content, false)
+}
+
+let palette = [
     colour!("#d5edf0"), colour!("#b7dfe5"), colour!("#93ced8"), colour!("#6fb9c8"),
     colour!("#4ba3b4"), colour!("#2c8c9f"), colour!("#177489"), colour!("#0b596f")
-]);
+];
+let teal = colour!("#177489");
+let track_id = setting_string("track_id", []);
+let group_id = setting_string("group_id", []);
+let lane_id = join("/", [group_id, "lanes", track_id]);
+setup_transcriptomic_track_styles(group_id, setting_string("display_order", []));
+setup_feature_lane_styles(lane_id, track_id, setting_string("lane_order", []));
+set_track_style(lane_id, "main/main/*/connector", ["depth"], ["1"]);
+set_track_style(lane_id, "main/main/*/exon-fill", ["depth"], ["2"]);
+set_track_style(lane_id, "main/main/*/exon-outline", ["depth"], ["3"]);
+set_track_style(lane_id, "main/main/*/coding", ["depth"], ["4"]);
+set_track_style(lane_id, "main/main/*/menu", ["depth"], ["5"]);
+
+let req = request("self()", "rnaseq_gene_model");
+scope(req, "datafile", setting_string("datafile", []));
+scope(req, "summary", if(setting_boolean("summary", []), "true", "false"));
+let data = get_data(req);
+halt(only_warm());
+
+let model.chr = data_string(data, "chr");
+let model.name = data_string(data, "name");
+let model.strand = data_string(data, "strand");
+let model.score = data_string(data, "score");
+let model.start = data_number(data, "start");
+let model.end = data_number(data, "end");
+let model.colour = index(palette, data_number(data, "shade"));
+let base = join("/", ["tracks/track", lane_id, "main/main/"]);
+let model.path = push_str(base, data_string(data, "id"));
+
+// Each model bumps as one row. Its full interval stays the same on adjacent panels.
+rectangle(coord(model.start, [4,...], [0,...]), coord(model.end, [5,...], [0,...]), paint_solid([teal,...]), leaf(push_str(model.path, "/connector")));
+
+let exon_model = data_number(data, "exon_model");
+let exon_path = index(model.path, exon_model);
+let exon_start = data_number(data, "exon_start");
+let exon_end = data_number(data, "exon_end");
+let exon_nw = coord(exon_start, [1,...], [0,...]);
+let exon_se = coord(exon_end, [7,...], [0,...]);
+rectangle(exon_nw, exon_se, paint_solid(index(model.colour, exon_model)), leaf(push_str(exon_path, "/exon-fill")));
+rectangle(exon_nw, exon_se, paint_hollow([teal,...], 1), leaf(push_str(exon_path, "/exon-outline")));
+
+let thick_path = index(model.path, data_number(data, "thick_model"));
+rectangle(coord(data_number(data, "thick_start"), [0,...], [0,...]), coord(data_number(data, "thick_end"), [8,...], [0,...]), paint_solid([teal,...]), leaf(push_str(thick_path, "/coding")));
+
+rectangle(coord(model.start, [0,...], [0,...]), coord(model.end, [8,...], [0,...]), rnaseq_model_zmenu(*model), leaf(push_str(model.path, "/menu")));
+draw_rnaseq_overview(data, palette, lane_id, 5);
+draw_track_name(setting_string("track_name", []), "name", track_leaf(lane_id, "title/content"));

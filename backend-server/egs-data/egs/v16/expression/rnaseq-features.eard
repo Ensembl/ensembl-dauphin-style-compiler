@@ -4,13 +4,16 @@ include "../common/track-common.eard";
 include "../common/track-style.eard";
 include "transcriptomic-style.eard";
 
-function rnaseq_feature_zmenu(*feature) {
+export function rnaseq_feature_location(*feature) {
     let location_template = template_start("{0}:{1}-{2}");
     template_set(location_template, 0, feature.chr);
     template_set(location_template, 1, comma_format(feature.start + 1));
     template_set(location_template, 2, comma_format(feature.end));
-    let location = template_end(location_template);
+    template_end(location_template)
+}
 
+function rnaseq_feature_zmenu(*feature) {
+    let location = rnaseq_feature_location(*feature);
     struct!(metadata, """{"type": "zmenu", "zmenu-type": "feature"}""");
     struct!(content,
     """
@@ -33,6 +36,13 @@ function rnaseq_feature_zmenu(*feature) {
     paint_click(metadata, content, false)
 }
 
+export procedure draw_rnaseq_overview(data, palette, lane_id, height) {
+    let start = data_number(data, "summary_start");
+    let end = data_number(data, "summary_end");
+    let paint = paint_solid(index(palette, data_number(data, "summary_shade")));
+    rectangle(coord(start, [0,...], [0,...]), coord(end, [height,...], [0,...]), paint, [track_leaf(lane_id, "main/overview/content"),...]);
+}
+
 export procedure draw_rnaseq_features(palette) {
     let track_id = setting_string("track_id", []);
     let group_id = setting_string("group_id", []);
@@ -42,6 +52,7 @@ export procedure draw_rnaseq_features(palette) {
 
     let req = request("self()", "rnaseq_features");
     scope(req, "datafile", setting_string("datafile", []));
+    scope(req, "summary", if(setting_boolean("summary", []), "true", "false"));
     let data = get_data(req);
     halt(only_warm());
 
@@ -57,10 +68,6 @@ export procedure draw_rnaseq_features(palette) {
     rectangle(nw, se, paint_solid(index(palette, data_number(data, "shade"))), leaves);
     rectangle(nw, se, rnaseq_feature_zmenu(*feature), leaves);
 
-    // Like gene-overview, draw wider regions as one overlaid band.
-    let overview_start = data_number(data, "summary_start");
-    let overview_end = data_number(data, "summary_end");
-    let overview_paint = paint_solid(index(palette, data_number(data, "summary_shade")));
-    rectangle(coord(overview_start, [0,...], [0,...]), coord(overview_end, [8,...], [0,...]), overview_paint, [track_leaf(lane_id, "main/overview/content"),...]);
+    draw_rnaseq_overview(data, palette, lane_id, 8);
     draw_track_name(setting_string("track_name", []), "name", track_leaf(lane_id, "title/content"));
 }

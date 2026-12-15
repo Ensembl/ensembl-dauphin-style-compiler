@@ -135,15 +135,17 @@ class Expansions:
             f"Unknown simple-features program for datafile '{filepath}'"
         )
 
-    def _generic_specs(self, data: dict) -> list[dict]:
+    def _generic_specs(
+        self, data: dict, renderer_variants: dict[str, dict] | None = None
+    ) -> list[dict]:
         specs = []
         datafiles = data["datafiles"]
+        api_settings = data.get("settings", {})
+        renderer_variants = renderer_variants or {}
         for datafile_key, filepath in datafiles.items():
             program = self._program_for_datafile(datafile_key, filepath)
             settings = dict(
-                data.get("settings", {}).get(
-                    program, data.get("settings", {}).get(datafile_key, {})
-                )
+                api_settings.get(program, api_settings.get(datafile_key, {}))
             )
             if "scales" not in settings:
                 if len(datafiles) == 2 and program.endswith("summary"):
@@ -152,11 +154,56 @@ class Expansions:
                     settings["scales"] = [3, 5, 1]
                 else:
                     settings["scales"] = [0, 100, 3]
-            specs.append({"id": program, "program": program, "datafile": filepath, "settings": settings, "switches": {switch: switch for switch in settings.get("switches", [])}})
+            spec = {
+                "id": program,
+                "program": program,
+                "datafile": filepath,
+                "settings": settings,
+                "switches": {switch: switch for switch in settings.get("switches", [])},
+            }
+            specs.append(spec)
+
+            variant = renderer_variants.get(datafile_key)
+            if variant is None:
+                continue
+            variant_settings = api_settings.get(variant["id"])
+            if variant_settings is None:
+                continue
+            scales = (
+                variant_settings.get("scales")
+                if isinstance(variant_settings, dict)
+                else None
+            )
+            detail_scales = settings["scales"]
+            if (
+                any(
+                    not isinstance(bounds, list)
+                    or len(bounds) != 3
+                    or any(type(scale) is not int for scale in bounds)
+                    or not 0 <= bounds[0] <= bounds[1]
+                    or bounds[2] <= 0
+                    for bounds in (detail_scales, scales)
+                )
+                or detail_scales[1] >= scales[0]
+            ):
+                raise ExpansionMetadataError(
+                    f"Invalid or overlapping scales for renderer '{variant['id']}' "
+                    f"on track '{data['track_id']}'"
+                )
+            specs.append(
+                {
+                    **spec,
+                    "id": variant["id"],
+                    "values": variant.get("values", {}),
+                    "settings": {**settings, "scales": scales},
+                }
+            )
         return specs
 
-    # Create a track set (consisting of a single track, or a pair for zoomed-in/zoomed-out views)
-    def _create_track_set(self, data:dict) -> Tracks:
+    def _create_track_set(
+        self, data: dict, renderer_variants: dict[str, dict] | None = None
+    ) -> Tracks:
+        """Build the renderers for one UUID, with optional variants keyed by datafile."""
         tracks = Tracks()
         # Validate every path before creating any tracks, so a malformed response
         # can never result in a partially registered expansion.
@@ -169,13 +216,19 @@ class Expansions:
             ) from e
         # Only legacy tracks use the trigger value (to select a fallback profile)
         trigger = data.get("trigger")
-        profile = self._profiles.get(tuple(trigger)) if isinstance(trigger, list) else None
-        specs = self._profile_specs(data, profile) if profile else self._generic_specs(data)
+        profile = (
+            self._profiles.get(tuple(trigger)) if isinstance(trigger, list) else None
+        )
+        specs = (
+            self._profile_specs(data, profile)
+            if profile
+            else self._generic_specs(data, renderer_variants)
+        )
         for spec in specs:
             track = self._create_track(data, spec)
             tracks.add_track(f"{data['track_id']}-{spec['id']}", track)
         return tracks
-    
+
     def register_track(self, track_id: str, cache=None) -> Tracks:
         cached = self._transcriptomic.cached_tracks(track_id, cache)
         if cached is not None:

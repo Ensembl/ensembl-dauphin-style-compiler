@@ -15,6 +15,7 @@ from data.v16.contig import ContigDataHandler16
 from data.v16.gc import GCWiggleDataHandler
 from data.v16.rnaseq_coverage import CoverageDataHandler
 from data.v16.rnaseq_features import RNASeqFeaturesDataHandler
+from data.v16.rnaseq_gene_model import RNASeqGeneModelDataHandler
 from data.v16.conservation_scores import ConservationScoresWiggleDataHandler
 from data.v16.sequence import ZoomedSeqDataHandler16
 from data.v16.gene.genedata import TranscriptDataHandler16
@@ -33,6 +34,7 @@ handlers = [
     ("gc", GCWiggleDataHandler(), 16),
     ("rnaseq_coverage", CoverageDataHandler(), 16),
     ("rnaseq_features", RNASeqFeaturesDataHandler(), 16),
+    ("rnaseq_gene_model", RNASeqGeneModelDataHandler(), 16),
     ("contig", ContigDataHandler16(), 16),
     ("shimmer-contig", ShimmerContigDataHandler16(), 16),
     ("variant-summary", VariantSummaryDataHandler(), 16),

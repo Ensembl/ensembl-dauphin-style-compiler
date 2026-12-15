@@ -104,7 +104,12 @@ class TranscriptomicRegistrationTests(unittest.TestCase):
         self.rendering = []
         for i, (program, file_format, label, extension) in enumerate(programs):
             settings = {program: {"scales": [0, 100, 3]}}
-            if file_format == "bigbed":
+            if program == "rnaseq-gene-model":
+                settings = {
+                    program: {"scales": [0, 18, 3]},
+                    f"{program}-summary": {"scales": [19, 100, 4]},
+                }
+            elif file_format == "bigbed":
                 settings = {
                     program: {"scales": [0, 23, 3]},
                     f"{program}-summary": {"scales": [24, 100, 4]},
@@ -153,8 +158,12 @@ class TranscriptomicRegistrationTests(unittest.TestCase):
                         self.assertNotIn(
                             ("viewport", ("viewport-range",)), lane._settings
                         )
-                        self.assertEqual(lane._scales, [0, 23, 3])
-                        self.assertEqual(summary._scales, [24, 100, 4])
+                        if program == "rnaseq-gene-model":
+                            self.assertEqual(lane._scales, [0, 18, 3])
+                            self.assertEqual(summary._scales, [19, 100, 4])
+                        else:
+                            self.assertEqual(lane._scales, [0, 23, 3])
+                            self.assertEqual(summary._scales, [24, 100, 4])
                         self.assertEqual(summary._program_name, program)
                         self.assertEqual(summary._triggers, lane._triggers)
                         self.assertEqual(summary._settings, lane._settings)
