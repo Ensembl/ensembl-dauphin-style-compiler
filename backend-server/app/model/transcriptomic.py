@@ -11,7 +11,9 @@ class TranscriptomicTracks:
     _programs = {"rnaseq-coverage", "rnaseq-gene-model", "rnaseq-splice-junction"}
 
     def __init__(
-        self, track_api: TrackApiClient, create_track_set: Callable[[dict], Tracks]
+        self,
+        track_api: TrackApiClient,
+        create_track_set: Callable[[dict, dict[str, dict] | None], Tracks],
     ):
         self._track_api = track_api
         self._create_track_set = create_track_set
@@ -35,9 +37,11 @@ class TranscriptomicTracks:
                 raise ExpansionMetadataError("Transcriptomic track has no genome_id")
             genome_id = data["genome_id"]
             catalogue = self._track_api.get_transcriptomic_configuration(genome_id)
-            track_ids = self._catalogue_track_ids(catalogue)
+            track_formats = self._catalogue_track_formats(catalogue)
             records = self._rendering_records(
-                catalogue, self._track_api.get_tracks(track_ids)
+                catalogue,
+                track_formats,
+                self._track_api.get_tracks(list(track_formats)),
             )
             if track_id not in {record["track_id"] for record in records}:
                 raise ExpansionMetadataError(
@@ -69,35 +73,32 @@ class TranscriptomicTracks:
         )
 
     @staticmethod
-    def _catalogue_track_ids(catalogue: dict) -> list[str]:
+    def _catalogue_track_formats(catalogue: dict) -> dict[str, str]:
         try:
-            track_ids = []
+            track_formats = {}
             for selection in catalogue["selections"]:
                 for product in selection["track_products"]:
-                    if product["track_type"] not in {"bigwig", "bigbed"}:
+                    file_format = product["track_type"]
+                    if file_format not in {"bigwig", "bigbed"}:
                         raise ValueError(
-                            f"Unsupported transcriptomic track type: {product['track_type']}"
+                            f"Unsupported transcriptomic track type: {file_format}"
                         )
-                    track_ids.append(product["track_id"])
-            track_ids = list(dict.fromkeys(track_ids))
-            if not track_ids or len(track_ids) != catalogue["track_count"]:
+                    track_formats[product["track_id"]] = file_format
+            if not track_formats or len(track_formats) != catalogue["track_count"]:
                 raise ValueError(
                     "Transcriptomic track count does not match the catalogue count"
                 )
-            return track_ids
+            return track_formats
         except (KeyError, TypeError, ValueError) as error:
             raise ExpansionMetadataError(
                 f"Invalid transcriptomic track catalogue: {error}"
             ) from error
 
     @classmethod
-    def _rendering_records(cls, catalogue: dict, rendering: list[dict]) -> list[dict]:
+    def _rendering_records(
+        cls, catalogue: dict, track_formats: dict[str, str], rendering: list[dict]
+    ) -> list[dict]:
         try:
-            products = {
-                product["track_id"]: product
-                for selection in catalogue["selections"]
-                for product in selection["track_products"]
-            }
             records = {}
             for track in rendering:
                 record = {
@@ -120,20 +121,18 @@ class TranscriptomicTracks:
                     )
                 if len(record["datafiles"]) != 1 or not cls.supports(record):
                     raise ValueError("Expected one transcriptomic renderer datafile")
-                product = products[record["track_id"]]
                 program = next(iter(record["datafiles"]))
                 expected_format = "bigwig" if program == "rnaseq-coverage" else "bigbed"
-                if product["track_type"] != expected_format:
+                if track_formats[record["track_id"]] != expected_format:
                     raise ValueError(
                         "Transcriptomic product format does not match its renderer"
                     )
-                record["label"] = f"{record['label']} · {product['display_label']}"
                 if type(record["lane_order"]) is not int or record["lane_order"] < 0:
                     raise ValueError("Invalid lane order")
                 if record["track_id"] in records:
                     raise ValueError("Duplicate transcriptomic track UUID")
                 records[record["track_id"]] = record
-            if records.keys() != set(cls._catalogue_track_ids(catalogue)):
+            if records.keys() != track_formats.keys():
                 raise ValueError(
                     "Track metadata does not match transcriptomic track catalogue UUIDs"
                 )
@@ -159,7 +158,14 @@ class TranscriptomicTracks:
         for record in records:
             program = next(iter(record["datafiles"]))
             coverage = program == "rnaseq-coverage"
-            lanes = self._create_track_set(record)
+            variants = (
+                None
+                if coverage
+                else {
+                    program: {"id": f"{program}-summary", "values": {"summary": True}}
+                }
+            )
+            lanes = self._create_track_set(record, variants)
             for lane in lanes._tracks.values():
                 lane.add_value("group_id", group_id)
                 lane.add_value("lane_order", record["lane_order"])
