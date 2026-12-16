@@ -12,9 +12,8 @@ export function rnaseq_feature_location(*feature) {
     template_end(location_template)
 }
 
-export procedure draw_rnaseq_overview(data, palette, lane_id, height) {
+export procedure draw_rnaseq_overview(data, paint, lane_id, height) {
     let start = data_number(data, "summary_start");
     let end = data_number(data, "summary_end");
-    let paint = paint_solid(index(palette, data_number(data, "summary_shade")));
     rectangle(coord(start, [0,...], [0,...]), coord(end, [height,...], [0,...]), paint, [track_leaf(lane_id, "main/overview/content"),...]);
 }

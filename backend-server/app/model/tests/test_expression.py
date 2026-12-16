@@ -52,10 +52,17 @@ class ExpressionCoverageTests(unittest.TestCase):
         self.assertEqual(panned["values"], result["values"])
         self.assertEqual(panned["ticks"], data_algorithm("SZ", ["0", "5", "10"]))
 
+    def test_peak_shades_use_absolute_coverage(self):
+        depths = [0, 1, 10, 30, 100, 500, 2000, 8000]
+        ordinary, _ = self.process(depths)
+        high_peak, _ = self.process([*depths, 20000], ("2000", "3000"))
+        self.assertEqual(ordinary["shade"], data_algorithm("NRL", list(range(8))))
+        self.assertEqual(high_peak["shade"], data_algorithm("NRL", [*range(8), 7]))
+        self.assertNotEqual(ordinary["ticks"], high_peak["ticks"])
+
     def test_coverage_is_not_capped_at_the_old_scale(self):
         result, _ = self.process([10000, 20001, 50000])
         self.assertEqual(result["values"], ["NRA", [0.2, 20001 / 50000, 1.0]])
-        self.assertEqual(result["high"], data_algorithm("NRL", [0, 1, 1]))
         self.assertEqual(
             result["ticks"], data_algorithm("SZ", ["0", "25,000", "50,000"])
         )

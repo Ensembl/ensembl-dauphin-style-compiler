@@ -60,7 +60,7 @@ class RNASeqGeneModelTests(unittest.TestCase):
         )
         self.assertEqual(result["summary_start"], data_algorithm("NDZRL", [1000, 4600]))
         self.assertEqual(result["summary_end"], data_algorithm("NDZRL", [4500, 5000]))
-        self.assertEqual(result["summary_shade"], data_algorithm("NDZRL", [7, 0]))
+        self.assertNotIn("summary_shade", result)
         self.assertEqual(result["exon_start"], data_algorithm("NDZRL", []))
 
     def test_empty_panel_and_invalid_blocks(self):

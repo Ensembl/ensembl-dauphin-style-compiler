@@ -1,3 +1,10 @@
+export function rnaseq_orange_palette() {
+    [
+        colour!("#ffead1"), colour!("#ffdbaf"), colour!("#ffcb89"), colour!("#ffb65f"),
+        colour!("#f89d36"), colour!("#e98219"), colour!("#ca6410"), colour!("#a64b08")
+    ]
+}
+
 // Place transcriptomic tracks as a stack of lanes in a wrapper container.
 export procedure setup_transcriptomic_track_styles(group_id, display_order) {
     track_styles();

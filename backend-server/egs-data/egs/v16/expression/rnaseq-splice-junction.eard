@@ -5,19 +5,18 @@ function junction_zmenu(*junction, indices) {
     let location = rnaseq_feature_location(*junction);
     struct!(metadata, """{"type": "zmenu", "zmenu-type": "feature"}""");
     struct!(content, """
-        (<0,1,2,3,4,5>!{
+        (<0,1,2,3,4>!{
             "data": [
                 [{"type": "block", "items": [{"markup": ["strong"], "text": <0s>}]}],
                 [{"type": "block", "items": [{"markup": ["light"], "text": "Location "}, {"markup": [], "text": <1s>}]}],
                 [{"type": "block", "items": [{"markup": ["light"], "text": "Strand "}, {"markup": [], "text": <2s>}]}],
-                [{"type": "block", "items": [{"markup": ["light"], "text": "Score "}, {"markup": [], "text": <3s>}]}],
-                [{"type": "block", "items": [{"markup": ["light"], "text": "Unique reads "}, {"markup": [], "text": <4s>}]}],
-                [{"type": "block", "items": [{"markup": ["light"], "text": "Multimapping reads "}, {"markup": [], "text": <5s>}]}]
+                [{"type": "block", "items": [{"markup": ["light"], "text": "Unique reads "}, {"markup": [], "text": <3s>}]}],
+                [{"type": "block", "items": [{"markup": ["light"], "text": "Multimapping reads "}, {"markup": [], "text": <4s>}]}]
             ],
-            "metadata": {"name": <0s>, "location": <1s>, "strand": <2s>, "score": <3s>, "unique_reads": <4s>, "multi_reads": <5s>}
+            "metadata": {"name": <0s>, "location": <1s>, "strand": <2s>, "unique_reads": <3s>, "multi_reads": <4s>}
         })
     """, index(junction.name, indices), index(location, indices), index(junction.strand, indices),
-         index(junction.score, indices), index(junction.unique_reads, indices), index(junction.multi_reads, indices));
+         index(junction.unique_reads, indices), index(junction.multi_reads, indices));
     paint_click(metadata, content, false)
 }
 
@@ -28,10 +27,7 @@ procedure draw_junction_site(position, paint, menu, baseline, mark_leaf) {
     rectangle(nw, se, menu, [mark_leaf,...]);
 }
 
-let palette = [
-    colour!("#ffead1"), colour!("#ffdbaf"), colour!("#ffcb89"), colour!("#ffb65f"),
-    colour!("#f89d36"), colour!("#e98219"), colour!("#ca6410"), colour!("#a64b08")
-];
+let palette = rnaseq_orange_palette();
 let donor_colour = colour!("#ca6410");
 let acceptor_colour = colour!("#f89d36");
 let baseline = 32;
@@ -56,7 +52,6 @@ halt(only_warm());
 
 let junction.chr = data_string(data, "chr");
 let junction.name = data_string(data, "name");
-let junction.score = data_string(data, "score");
 let junction.strand = data_string(data, "strand");
 let junction.unique_reads = data_string(data, "unique_reads");
 let junction.multi_reads = data_string(data, "multi_reads");
@@ -80,5 +75,6 @@ let right = paint_solid(if(junction.strand == "+", [acceptor_colour,...], [donor
 draw_junction_site(junction.start, left, site_menu, baseline, site_leaf);
 draw_junction_site(junction.end, right, site_menu, baseline, site_leaf);
 
-draw_rnaseq_overview(data, palette, lane_id, 8);
+let overview_paint = paint_solid(index(palette, data_number(data, "summary_shade")));
+draw_rnaseq_overview(data, overview_paint, lane_id, 8);
 draw_track_name(setting_string("track_name", []), "name", track_leaf(lane_id, "title/content"));

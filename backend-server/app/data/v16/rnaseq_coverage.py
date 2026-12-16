@@ -5,9 +5,8 @@ import math
 from command.coremodel import DataHandler, DataAccessor, Panel
 from command.exceptionres import DataException
 from data.v16.dataalgorithm import data_algorithm
+from data.v16.rnaseq_features import read_count_shade
 from model.bigbed import get_bigwig_stats
-
-HIGH_COVERAGE = 20000
 
 
 def axis_maximum(maximum: float) -> float:
@@ -51,8 +50,8 @@ class CoverageDataHandler(DataHandler):
         maximum = axis_maximum(max(values, default=0))
         return {
             "values": data_algorithm("NRA", [value / maximum for value in values]),
-            "high": data_algorithm(
-                "NRL", [int(value > HIGH_COVERAGE) for value in values]
+            "shade": data_algorithm(
+                "NRL", [read_count_shade(value) for value in values]
             ),
             "range": data_algorithm("NRL", [start, end]),
             "ticks": data_algorithm(

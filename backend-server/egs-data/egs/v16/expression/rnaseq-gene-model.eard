@@ -18,10 +18,8 @@ function rnaseq_model_zmenu(*model) {
     paint_click(metadata, content, false)
 }
 
-let palette = [
-    colour!("#d5edf0"), colour!("#b7dfe5"), colour!("#93ced8"), colour!("#6fb9c8"),
-    colour!("#4ba3b4"), colour!("#2c8c9f"), colour!("#177489"), colour!("#0b596f")
-];
+// The supplied BED12 models have no per-model read counts.
+let model_fill = paint_solid([colour!("#d5edf0"),...]);
 let teal = colour!("#177489");
 let track_id = setting_string("track_id", []);
 let group_id = setting_string("group_id", []);
@@ -46,7 +44,6 @@ let model.strand = data_string(data, "strand");
 let model.score = data_string(data, "score");
 let model.start = data_number(data, "start");
 let model.end = data_number(data, "end");
-let model.colour = index(palette, data_number(data, "shade"));
 let base = join("/", ["tracks/track", lane_id, "main/main/"]);
 let model.path = push_str(base, data_string(data, "id"));
 
@@ -59,12 +56,12 @@ let exon_start = data_number(data, "exon_start");
 let exon_end = data_number(data, "exon_end");
 let exon_nw = coord(exon_start, [1,...], [0,...]);
 let exon_se = coord(exon_end, [7,...], [0,...]);
-rectangle(exon_nw, exon_se, paint_solid(index(model.colour, exon_model)), leaf(push_str(exon_path, "/exon-fill")));
+rectangle(exon_nw, exon_se, model_fill, leaf(push_str(exon_path, "/exon-fill")));
 rectangle(exon_nw, exon_se, paint_hollow([teal,...], 1), leaf(push_str(exon_path, "/exon-outline")));
 
 let thick_path = index(model.path, data_number(data, "thick_model"));
 rectangle(coord(data_number(data, "thick_start"), [0,...], [0,...]), coord(data_number(data, "thick_end"), [8,...], [0,...]), paint_solid([teal,...]), leaf(push_str(thick_path, "/coding")));
 
 rectangle(coord(model.start, [0,...], [0,...]), coord(model.end, [8,...], [0,...]), rnaseq_model_zmenu(*model), leaf(push_str(model.path, "/menu")));
-draw_rnaseq_overview(data, palette, lane_id, 5);
+draw_rnaseq_overview(data, model_fill, lane_id, 5);
 draw_track_name(setting_string("track_name", []), "name", track_leaf(lane_id, "title/content"));

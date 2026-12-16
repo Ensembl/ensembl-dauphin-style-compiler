@@ -5,7 +5,7 @@ from hashlib import sha256
 from command.coremodel import DataAccessor, DataHandler, Panel
 from command.exceptionres import DataException
 from data.v16.dataalgorithm import data_algorithm
-from data.v16.rnaseq_features import bed_score, feature_rows, score_shade
+from data.v16.rnaseq_features import feature_rows
 
 
 def bed12_blocks(start: int, end: int, fields: list[str]):
@@ -41,20 +41,17 @@ def bed12_blocks(start: int, end: int, fields: list[str]):
 
 
 def gene_model_overview(rows, panel_start: int, panel_end: int):
-    starts, ends, shades = [], [], []
-    for start, end, rest in sorted(rows):
+    starts, ends = [], []
+    for start, end, _ in sorted(rows):
         start, end = max(start, panel_start), min(end, panel_end)
         if start >= end:
             continue
-        shade = score_shade(bed_score(rest))
         if ends and start <= ends[-1]:
             ends[-1] = max(end, ends[-1])
-            shades[-1] = max(shade, shades[-1])
         else:
             starts.append(start)
             ends.append(end)
-            shades.append(shade)
-    return {"summary_start": starts, "summary_end": ends, "summary_shade": shades}
+    return {"summary_start": starts, "summary_end": ends}
 
 
 class RNASeqGeneModelDataHandler(DataHandler):
@@ -68,7 +65,6 @@ class RNASeqGeneModelDataHandler(DataHandler):
             for key in (
                 "start",
                 "end",
-                "shade",
                 "exon_start",
                 "exon_end",
                 "exon_model",
@@ -77,7 +73,6 @@ class RNASeqGeneModelDataHandler(DataHandler):
                 "thick_model",
                 "summary_start",
                 "summary_end",
-                "summary_shade",
             )
         }
 
@@ -101,7 +96,6 @@ class RNASeqGeneModelDataHandler(DataHandler):
                 )
                 numbers["start"].append(start)
                 numbers["end"].append(end)
-                numbers["shade"].append(score_shade(score))
 
                 for left, right in blocks:
                     numbers["exon_start"].append(left)

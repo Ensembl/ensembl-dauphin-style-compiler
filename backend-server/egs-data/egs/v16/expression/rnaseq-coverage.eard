@@ -31,14 +31,14 @@ let starts = enumerate([len(values)]) * step + start;
 let ends = starts + step;
 let (panel_start, panel_end) = bp_range();
 let visible = (values > 0) && (starts < panel_end) && (ends > panel_start);
-let high = select(data_number(data, "high"), visible);
-let bar_colours = if(high > 0, [colour!("#f08a1c"),...], [colour!("#ffedc2"),...]);
+let visible_values = select(values, visible);
+let shades = select(data_number(data, "shade"), visible);
 // Keep positive peaks visible even when their bars are smaller than a pixel.
-let bar_tops = max(select(values, visible) * plot_height, 1) * -1 + plot_height;
+let bar_tops = max(visible_values * plot_height, 1) * -1 + plot_height;
 rectangle(
     coord(max(select(starts, visible), panel_start), bar_tops, [-0.5,...]),
     coord(min(select(ends, visible), panel_end), [plot_height,...], [0.5,...]),
-    paint_solid(bar_colours),
+    paint_solid(index(rnaseq_orange_palette(), shades)),
     [track_leaf(lane_id, "main/main/content"),...]
 );
 

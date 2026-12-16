@@ -1,4 +1,4 @@
-"""RNA-seq splice junctions and shared BigBed feature helpers."""
+"""RNA-seq splice junctions and shared feature and shading helpers."""
 
 import math
 
@@ -9,27 +9,16 @@ from model.bigbed import get_bigbed
 
 
 SHADE_COUNT = 8
+MAX_SHADE_READ_COUNT = 10_000
 
 
-def score_strength(score: str) -> float:
-    try:
-        value = float(score)
-    except (TypeError, ValueError):
+def read_count_shade(read_count: float) -> int:
+    if not math.isfinite(read_count) or read_count <= 0:
         return 0
-    if not math.isfinite(value) or value <= 0:
-        return 0
-    return math.log1p(min(value, 1000)) / math.log1p(1000)
-
-
-def score_shade(score: str) -> int:
-    return round((SHADE_COUNT - 1) * score_strength(score))
-
-
-def bed_score(rest: str) -> str:
-    parts = rest.split("\t", 2)
-    if len(parts) < 2:
-        raise DataException("RNA-seq features require BED name and score columns")
-    return parts[1]
+    strength = math.log1p(min(read_count, MAX_SHADE_READ_COUNT)) / math.log1p(
+        MAX_SHADE_READ_COUNT
+    )
+    return round((SHADE_COUNT - 1) * strength)
 
 
 def feature_rows(data_accessor: DataAccessor, panel: Panel, filename: str):
@@ -43,11 +32,24 @@ def feature_rows(data_accessor: DataAccessor, panel: Panel, filename: str):
     return chrom, rows
 
 
-def junction_segments(start, end, score, panel_start, panel_end):
+def junction_fields(rest: str) -> tuple[str, str, int, int]:
+    fields = rest.split("\t", 5)
+    if len(fields) < 5:
+        raise DataException(
+            "RNA-seq splice junctions require BED name, strand and read counts"
+        )
+    name, _, strand, unique, multi = fields[:5]
+    try:
+        return name, strand, int(unique), int(multi)
+    except ValueError as error:
+        raise DataException("Invalid RNA-seq splice junction read counts") from error
+
+
+def junction_segments(start, end, unique_reads, panel_start, panel_end):
     span = end - start
     height = min(span // 2, 28, 12 + 3 * round(math.log10(span)))
     steps = max(1, 2 * min(span // 2, 2 * height))
-    width = 2 if score_strength(score) >= 0.9 else 1
+    width = 2 if unique_reads > 500 else 1
     left, y = start, 0
     # Store vertical offsets in half pixels for the two straight slopes.
     for step in range(1, steps + 1):
@@ -71,7 +73,8 @@ def summarize_features(rows, panel_start: int, panel_end: int, chrom_size: int):
         start, end = max(0, panel_start, start), min(chrom_size, panel_end, end)
         if start >= end:
             continue
-        shade = score_shade(bed_score(rest))
+        _, _, unique_reads, _ = junction_fields(rest)
+        shade = read_count_shade(unique_reads)
         events.append((start, shade, 1))
         events.append((end, shade, -1))
 
@@ -103,8 +106,7 @@ class RNASeqFeaturesDataHandler(DataHandler):
     ) -> dict:
         chrom, rows = feature_rows(data_accessor, panel, self.get_datafile(scope))
         strings = {
-            key: []
-            for key in ("chr", "name", "score", "strand", "unique_reads", "multi_reads")
+            key: [] for key in ("chr", "name", "strand", "unique_reads", "multi_reads")
         }
         segments = {
             key: []
@@ -129,22 +131,19 @@ class RNASeqFeaturesDataHandler(DataHandler):
             for start, end, rest in sorted(set(rows)):
                 if not (0 <= start < end <= chrom.size):
                     raise DataException("Invalid RNA-seq splice junction bounds")
-                fields = rest.split("\t", 5)
-                if len(fields) < 5:
-                    raise DataException(
-                        "RNA-seq splice junctions require BED name, score, strand and read counts"
-                    )
+                name, strand, unique_reads, multi_reads = junction_fields(rest)
                 junction = len(numbers["start"])
                 for column, value in zip(
-                    strings.values(), (chrom.name, *fields[:5]), strict=True
+                    strings.values(),
+                    (chrom.name, name, strand, str(unique_reads), str(multi_reads)),
+                    strict=True,
                 ):
                     column.append(value)
                 numbers["start"].append(start)
                 numbers["end"].append(end)
-                score = fields[1]
-                numbers["shade"].append(score_shade(score))
+                numbers["shade"].append(read_count_shade(unique_reads))
                 for segment in junction_segments(
-                    start, end, score, panel_start, panel_end
+                    start, end, unique_reads, panel_start, panel_end
                 ):
                     for column, value in zip(segments.values(), segment, strict=True):
                         column.append(value)
